@@ -29,7 +29,7 @@
 # keine eigene Hardware.
 #
 # Autor:    ahlers2mi
-# Version:  v0.2.0
+# Version:  v0.2.1
 # Lizenz:   GPL v2 oder höher (wie FHEM)
 ##############################################################################
 
@@ -40,7 +40,7 @@ use warnings;
 
 use vars qw(%defs %attr $init_done $readingFnAttributes);
 
-my $MUSIK_VERSION = "v0.2.0";
+my $MUSIK_VERSION = "v0.2.1";
 
 # Zahlwörter, die Alexa bei Sendernamen ausschreibt
 my %MUSIK_NUM = (null => 0, eins => 1, zwei => 2, zwo => 2, drei => 3,
@@ -376,7 +376,9 @@ sub Musik_ZoneOn {
     my $z = $r->{zone};
     my $isOn = Musik_ZoneIsOn($z);
     my $inOk = (ReadingsVal($z, "input", "") eq "OnlineMusic");
-    Musik_Do($hash, "set $z on") if (!$isOn);
+    # Hauptzone nur über zoneMain: "on" schaltet am AVR alle Zonen mit ein
+    my $type = $defs{$z} ? ($defs{$z}{TYPE} // "") : "";
+    Musik_Do($hash, $type eq "DENON_AVR" ? "set $z zoneMain on" : "set $z on") if (!$isOn);
     Musik_Do($hash, "set $z input OnlineMusic") if (!$isOn || !$inOk);
     return AttrVal($name, "musikSpotifyDelay", 8) if (!$isOn);
     return AttrVal($name, "musikInputDelay", 2)   if (!$inOk);

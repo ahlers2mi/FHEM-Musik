@@ -41,7 +41,7 @@ ok($c =~ /\+4s set d_spotify_dj on$/, "musikInputDelay 4: $c");
 print "\n=== Hauptzone: power on, zoneMain off zählt als aus ===\n";
 rd("Denon", power => "on", zoneMain => "off", input => "OnlineMusic");
 ($a, $c) = say("spiel musik im wohnzimmer");
-ok($c eq "set Denon on ; set Denon input OnlineMusic ; +8s set d_spotify_dj on", "zoneMain off: $c");
+ok($c eq "set Denon zoneMain on ; set Denon input OnlineMusic ; +8s set d_spotify_dj on", "zoneMain off: $c");
 rd("Denon", power => "on", zoneMain => "on", input => "OnlineMusic");
 ($a, $c) = say("spiel musik im wohnzimmer");
 ok($c eq "set d_spotify_dj on", "zoneMain on: $c");
@@ -50,7 +50,7 @@ print "\n=== zwei Räume: längste Wartezeit zählt ===\n";
 rd("Denon_X4300h_Z2", power => "on", input => "OnlineMusic");
 rd("Denon", power => "off", zoneMain => "off");
 ($a, $c) = say("spiel musik von nirvana im esszimmer und wohnzimmer");
-ok($c eq "set Denon on ; set Denon input OnlineMusic ; +8s set rem_spotify playArtistByName nirvana", "Esszimmer an, Wohnzimmer aus: $c");
+ok($c eq "set Denon zoneMain on ; set Denon input OnlineMusic ; +8s set rem_spotify playArtistByName nirvana", "Esszimmer an, Wohnzimmer aus: $c");
 
 print "\n=== Bad (nur HEOS) -> sofort ===\n";
 ($a, $c) = say("spiel nirvana im bad");
