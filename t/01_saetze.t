@@ -54,6 +54,34 @@ ok($c =~ /channel 8$/, "'musik von roxette' = Favorit genau gleich");
 ($a, $c) = say("spiel musik von enyaa");
 ok($c =~ /playArtistByName enyaa$/, "'musik von' erzwingt Interpret bei unscharfem Treffer");
 
+print "\n=== Feste Titel (musikTracks, v0.3.0) ===\n";
+setup(musikTracks => "# Kommentar\n"
+    . "gute laune, großstadtengel = spotify:track:7fapAlfgJf6EzlviBqJb4f | Gute Laune von den Großstadtengeln\n"
+    . "völlig losgelöst = https://open.spotify.com/intl-de/track/3c0fv43eXhrPvcrjjUSn1j?si=abc\n"
+    . "kinderlieder = spotify:playlist:37i9dQZF1DX0Kv0Y4d2Z5k | Kinderlieder\n"
+    . "kaputt = irgendwas\n");
+echo("e");
+($a, $c) = say("spiel das lied gute laune großstadtengeln im wohnzimmer");
+ok($a eq "Ich spiele Gute Laune von den Großstadtengeln im Wohnzimmer", "Log 23.12.2026: 'gute laune großstadtengeln' -> $a");
+ok($c =~ /set rem_spotify playTrackByURI spotify:track:7fapAlfgJf6EzlviBqJb4f$/ && $c !~ /ByName/, "  feste URI statt Suche: $c");
+($a, $c) = say("spiel das lied völlig gute laune von den großstadtengeln im wohnzimmer");
+ok($c =~ /playTrackByURI spotify:track:7fapAlfgJf6EzlviBqJb4f$/, "Log 20.12.2026: Hörfehler 'völlig gute laune von den ...' -> $c");
+($a, $c) = say("spiel gute laune");
+ok($c =~ /playTrackByURI spotify:track:7fapAlfgJf6EzlviBqJb4f$/ && $a eq "Ich spiele Gute Laune von den Großstadtengeln im Esszimmer", "ohne 'das lied' -> $a");
+($a, $c) = say("spiel das lied völlig losgelöst fabe brown im wohnzimmer");
+ok($c =~ /playTrackByURI spotify:track:3c0fv43eXhrPvcrjjUSn1j$/ && $a eq "Ich spiele völlig losgelöst im Wohnzimmer", "App-Link -> URI, Name = Stichwort: $a | $c");
+($a, $c) = say("spiel kinderlieder");
+ok($c =~ /playContextByURI spotify:playlist:37i9dQZF1DX0Kv0Y4d2Z5k$/, "Playlist-URI -> playContextByURI: $c");
+($a, $c) = say("spiel die playlist gute laune hits");
+ok($c =~ /playPlaylistByName gute laune hits$/, "'Playlist ...' bleibt Suche: $c");
+($a, $c) = say("spiel das lied gutelaune von nirvana");
+ok($c =~ /playTrackByName gutelaune nirvana$/, "nur ganze Wörter: $c");
+($a, $c) = say("spiel kaputt");
+ok($c =~ /playArtistByName kaputt$/, "Zeile ohne gültige URI wird ignoriert: $c");
+($a, $c) = say("spiel wdr 2");
+ok($a eq "WDR2 läuft im Esszimmer", "Favoriten unverändert -> $a");
+setup();
+
 print "\n=== Raum ===\n";
 echo("e", 100);                              # zu alt
 ($a, $c) = say("spiel wdr2");

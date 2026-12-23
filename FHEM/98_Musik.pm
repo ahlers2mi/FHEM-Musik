@@ -13,6 +13,9 @@
 #   * HEOS-Favoriten (musikFavorites, Reihenfolge = Kanalnummer): unscharfer
 #     Vergleich nach Normalisierung ("wdr 2", "WDR zwei", "Kiepenkerl",
 #     Hörfehler wie "tür wdr2"). Bei Gleichstand fragt die Antwort nach.
+#   * Feste Titel (musikTracks): Stichwort -> Spotify-URI. Kommt das Stichwort
+#     im Satz vor, wird genau dieser Titel (oder diese Playlist/dieses Album)
+#     gespielt - ohne Suche, also unabhängig von Hörfehlern und Trefferlisten.
 #   * Spotify, wenn kein Favorit passt: "das Lied X von Y" -> playTrackByName,
 #     "Playlist X" -> playPlaylistByName, "Musik" allein -> Spotify DJ,
 #     sonst Interpret -> playArtistByName.
@@ -29,7 +32,7 @@
 # keine eigene Hardware.
 #
 # Autor:    ahlers2mi
-# Version:  v0.2.1
+# Version:  v0.3.0
 # Lizenz:   GPL v2 oder höher (wie FHEM)
 ##############################################################################
 
@@ -40,7 +43,7 @@ use warnings;
 
 use vars qw(%defs %attr $init_done $readingFnAttributes);
 
-my $MUSIK_VERSION = "v0.2.1";
+my $MUSIK_VERSION = "v0.3.0";
 
 # Zahlwörter, die Alexa bei Sendernamen ausschreibt
 my %MUSIK_NUM = (null => 0, eins => 1, zwei => 2, zwo => 2, drei => 3,
@@ -72,6 +75,7 @@ sub Musik_Initialize {
                       . "musikSimulate:0,1 "
                       . "musikRooms:textField-long "
                       . "musikFavorites:textField-long "
+                      . "musikTracks:textField-long "
                       . "musikDefaultRoom "
                       . "musikSpotify "
                       . "musikSpotifyDJ "
@@ -225,6 +229,60 @@ sub Musik_Favorites {
         push(@f, { name => $x, channel => $i });
     }
     return @f;
+}
+
+##############################################################################
+# Musik_Tracks
+#   musikTracks lesen: eine Zeile je Titel
+#     Stichwort[, Stichwort2] = <Spotify-URI oder open.spotify.com-Link> [| Name]
+#   Zeilen mit # am Anfang und Zeilen ohne gültige URI werden übersprungen.
+#   Rückgabe: Liste von { keys => [normalisiert], uri, kind, title }
+##############################################################################
+sub Musik_Tracks {
+    my ($name) = @_;
+    my @t;
+    foreach my $line (split(/\n/, AttrVal($name, "musikTracks", ""))) {
+        $line =~ s/^\s+|\s+$//g;
+        next if ($line eq "" || $line =~ /^#/);
+        my ($k, $v) = split(/\s*=\s*/, $line, 2);
+        next if (!defined($v));
+        my ($u, $title) = split(/\s*\|\s*/, $v, 2);
+        $u =~ s/^\s+|\s+$//g;
+        # Link aus der Spotify-App ("Teilen > Link kopieren") in eine URI wandeln
+        if ($u =~ m{open\.spotify\.com/(?:intl-[a-z]+/)?(track|playlist|album|artist)/([A-Za-z0-9]+)}) {
+            $u = "spotify:$1:$2";
+        }
+        next if ($u !~ /^spotify:(track|playlist|album|artist):[A-Za-z0-9]+$/);
+        my $kind = $1;
+        my @keys = grep { $_ ne "" } map { Musik_Strip(Musik_Norm($_)) } split(/,/, $k);
+        next if (!@keys);
+        if (!defined($title) || $title !~ /\S/) {
+            ($title) = split(/,/, $k);
+        }
+        $title =~ s/^\s+|\s+$//g;
+        push(@t, { keys => \@keys, uri => $u, kind => $kind, title => $title });
+    }
+    return @t;
+}
+
+##############################################################################
+# Musik_MatchTrack
+#   Festen Titel zum Suchtext finden: ein Stichwort muss als ganze Wörter im
+#   (normalisierten, von Füllwörtern befreiten) Text stehen. Bei mehreren
+#   Treffern gewinnt das längste Stichwort.
+##############################################################################
+sub Musik_MatchTrack {
+    my ($name, $q) = @_;
+    my $n = Musik_Strip(Musik_Norm($q));
+    return undef if ($n eq "");
+    my ($best, $len) = (undef, 0);
+    foreach my $t (Musik_Tracks($name)) {
+        foreach my $k (@{$t->{keys}}) {
+            next if (index(" $n ", " $k ") < 0);
+            ($best, $len) = ($t, length($k)) if (length($k) > $len);
+        }
+    }
+    return $best;
 }
 
 ##############################################################################
@@ -564,6 +622,16 @@ sub Musik_Decide {
     $q =~ s/^(?:spiel\S*|mach\S*|start\S*|stell\S*|leg\S*)$//;
     $q =~ s/^\s+|\s+$//g;
 
+    # Feste Titel (musikTracks) gehen vor jeder Suche; "Playlist X" bleibt Suche
+    if ($q !~ /^(?:die |meine )?(?:playlist|wiedergabeliste)\s/) {
+        my $tr = Musik_MatchTrack($name, $q);
+        if ($tr) {
+            my $d = Musik_RoomsOn($hash, @rooms);
+            Musik_SpotifyPlay($hash, ($tr->{kind} eq "track" ? "playTrackByURI " : "playContextByURI ") . $tr->{uri}, $d);
+            return ("Ich spiele $tr->{title} $im", "fest $tr->{title}", $rn);
+        }
+    }
+
     if ($q =~ /^(?:das |den |ein )?(?:lied|song|titel)\s+(.+?)(?:\s+von\s+(.+))?$/) {
         my ($title, $artist) = ($1, $2);
         my $d = Musik_RoomsOn($hash, @rooms);
@@ -666,6 +734,16 @@ sub Musik_Decide {
       zone ist optional (z. B. Bad nur mit HEOS-Box).</li>
     <li><a id="Musik-attr-musikFavorites"></a><code>musikFavorites</code> – HEOS-Favoriten
       kommagetrennt in Kanalreihenfolge (1..n), <code>_</code> = Leerzeichen.</li>
+    <li><a id="Musik-attr-musikTracks"></a><code>musikTracks</code> – feste Titel, eine
+      Zeile je Titel:<br>
+      <code>Stichwort, weiteres Stichwort = spotify:track:&lt;ID&gt; | Name für die Antwort</code><br>
+      Kommt ein Stichwort als ganze Wörter im Satz vor, wird genau dieser Titel gespielt
+      (<code>playTrackByURI</code>) – ohne Spotify-Suche. Statt der URI geht auch der Link
+      aus der Spotify-App (Teilen &gt; Link kopieren). Playlist, Album und Interpret
+      (<code>spotify:playlist:…</code> usw.) laufen über <code>playContextByURI</code>.
+      Der Name hinter <code>|</code> ist optional (sonst das erste Stichwort), Zeilen mit
+      <code>#</code> am Anfang sind Kommentare. Bei mehreren Treffern gewinnt das längste
+      Stichwort. Sätze mit „Playlist …“ werden nicht geprüft.</li>
     <li><a id="Musik-attr-musikDefaultRoom"></a><code>musikDefaultRoom</code> – Raum ohne
       Angabe und ohne Echo-Raum (Standard Wohnzimmer).</li>
     <li><a id="Musik-attr-musikSpotify"></a><code>musikSpotify</code> – Spotify-Gerät
