@@ -11,6 +11,7 @@ und Lautstärke an einer Stelle statt in vielen einzelnen Talk-Regeln.
 | „spiel WDR2“, „Radio WDR zwei“, „tür WDR2“ (Hörfehler) | HEOS-Favorit WDR2 im Raum des Echos |
 | „spiel Kiepenkerl in der Küche“ | Favorit „Radio Kiepenkerl“ im Esszimmer |
 | „spiel Radio Bob“ | Nachfrage: „Meinst du RADIO BOB - NRW oder RADIO BOB 70er Rock?“ |
+| „spiel das Lied Gute Laune von den Großstadtengeln“ (Stichwort in `musikTracks`) | fester Titel per Spotify `playTrackByURI`, ohne Suche |
 | „spiel das Lied Smells like teen spirit von Nirvana“ | Spotify `playTrackByName` |
 | „spiel die Playlist Sommerhits“ | Spotify `playPlaylistByName` |
 | „spiel Musik“ | Spotify DJ (wartet nur, wenn die Zone erst eingeschaltet wird) |
@@ -52,6 +53,23 @@ attr musik musikFavorites RADIO_BOB_-_NRW,Antenne_Münster,...,WDR2,WDR4
 ```
 
 `musikFavorites` in derselben Reihenfolge wie die HEOS-Favoriten (Kanal 1..n).
+
+**Feste Titel (`musikTracks`):** Die Spotify-Suche nimmt den ersten Treffer –
+bei Allerweltstiteln oder gebeugten Namen („von den Großstadtengeln“) ist das
+oft das falsche Lied. Für Lieder, die immer wieder laufen, eine Zeile je Titel:
+
+```
+attr musik musikTracks
+gute laune = spotify:track:<ID> | Gute Laune von den Großstadtengeln
+völlig losgelöst, major tom = https://open.spotify.com/track/<ID>
+kinderlieder = spotify:playlist:<ID> | Kinderlieder
+```
+
+Links: Stichwörter (kommagetrennt), rechts die URI oder der Link aus der
+Spotify-App (Teilen > Link kopieren), hinter `|` optional der Name für die
+Antwort. Kommt ein Stichwort als ganze Wörter im Satz vor, wird genau dieser
+Titel gespielt; bei mehreren Treffern gewinnt das längste Stichwort. Sätze mit
+„Playlist …“ bleiben bei der Suche.
 
 Weitere Attribute: `musikDefaultRoom`, `musikSpotify`, `musikSpotifyDJ`,
 `musikSpotifyDelay`, `musikEchoDevice`, `musikEchoMaxAge`, `musikVolumeStep`,
